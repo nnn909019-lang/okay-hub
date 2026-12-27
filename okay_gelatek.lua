@@ -770,6 +770,39 @@ FakeHum.PlatformStand, FakeHum.Sit, FakeHum.Jump = false, false, false
 FakeHum.AutoRotate = true
 FakeHum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 FakeHum:ChangeState(Enum.HumanoidStateType.Running)
+do -- OKAY: giu va cham cho rig va keo len neu roi void
+	local rigRoot = FakeRig:WaitForChild("HumanoidRootPart")
+	rigRoot.Anchored = false
+	local safe = rigRoot.CFrame
+	local params = RaycastParams.new()
+	params.FilterType, params.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
+	local function solid()
+		if not FakeRig or not rigRoot.Parent then return end
+		for _, name in ipairs({"HumanoidRootPart", "Torso", "Head"}) do
+			local p = FakeRig:FindFirstChild(name)
+			if p and p:IsA("BasePart") then p.CanCollide = true end
+		end
+	end
+	table.insert(Events, RunService.Stepped:Connect(solid))
+	table.insert(Events, RunService.PreSimulation:Connect(solid))
+	table.insert(Events, RunService.PostSimulation:Connect(function()
+		if not FakeRig or not rigRoot.Parent then return end
+		params.FilterDescendantsInstances = {FakeRig, Character}
+		local pos = rigRoot.Position
+		local hit = workspace:Raycast(pos, Vector3.new(0, -6, 0), params)
+		if hit and hit.Normal.Y > 0.7 then
+			safe = rigRoot.CFrame
+			-- than lun xuong mat san thi nang len (R6 dung cao 3 stud)
+			if pos.Y - hit.Position.Y < 2.4 and FakeHum:GetState() ~= Enum.HumanoidStateType.Physics then
+				rigRoot.CFrame = rigRoot.CFrame + Vector3.new(0, 3 - (pos.Y - hit.Position.Y), 0)
+				rigRoot.AssemblyLinearVelocity = Vector3.zero
+			end
+		elseif pos.Y < safe.Position.Y - 60 or pos.Y < workspace.FallenPartsDestroyHeight + 80 then
+			rigRoot.CFrame = safe + Vector3.new(0, 4, 0)
+			rigRoot.AssemblyLinearVelocity = Vector3.zero
+		end
+	end))
+end
 Character.Parent = workspace -- keep the physical shell outside the scalable controller
 local UhhhhhhTBZAccessoryTargets = UhhhhhhTBZClonedTargets or {}
 Global.UhhhhhhTBZGelatekAccessoryTargets = UhhhhhhTBZAccessoryTargets
